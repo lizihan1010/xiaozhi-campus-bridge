@@ -33,7 +33,8 @@ def request(path, *, query=None, body=None, token=None, login=False, opener=None
         headers["Content-Type"] = "application/json"
         data = json.dumps(body).encode("utf-8")
     req = urllib.request.Request(url, data=data, headers=headers)
-    with (opener or urllib.request).open(req, timeout=15) as response:
+    open_url = opener.open if opener is not None else urllib.request.urlopen
+    with open_url(req, timeout=15) as response:
         return response.read()
 
 
