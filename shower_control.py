@@ -125,6 +125,8 @@ def prepare():
                  number(r.get("device_group_id")) == number(device.get("group_id"))), None)
     if rule is None:
         raise ValueError("没有找到这台设备的计费规则")
+    if str(rule.get("charge_money") or "").strip() == "":
+        raise ValueError("计费规则未返回预扣费金额")
     if pending:
         raise ValueError(f"有 {len(pending)} 笔待支付订单，请先处理")
     balance = money(profile.get("balance"))
@@ -146,7 +148,7 @@ def start(expected):
     plan = prepare()
     if plan.get("running_order"):
         return "这台设备已有进行中的订单；请勿重复开水，可直接请求关水。"
-    if any(plan[key] != expected[key] for key in ("channel", "prepaid", "name", "location")):
+    if any(plan[key] != expected[key] for key in ("channel", "prepaid", "balance", "warning", "name", "location")):
         raise ValueError("设备或计费状态已变化，请重新确认")
     session, device_id, common = context()
     params = {"device_id": device_id, "send_to_device": 1, "staff_id": session["user_id"],
