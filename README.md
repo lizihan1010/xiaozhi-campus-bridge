@@ -1,1 +1,76 @@
-# xiaozhi-campus-bridge
+# 小智 × 江财生活台
+
+独立于 `campus` 的桥接项目，目标是在小智官方平台通过语音查询饮水机和洗浴设备状态，并在本人确认后控制设备。
+
+## 当前状态
+
+**第一阶段可运行：小智能查询已绑定的慧生活798饮水机和住理生活洗浴设备状态。所有开水、关水操作尚未启用。** 两项状态查询仍需用真实账号和设备验证。
+
+## 运行第一阶段
+
+在 Windows 电脑安装 Python 3.10 或更新版本，然后在本目录执行：
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+$env:XIAOZHI_MCP_ENDPOINT = "从小智控制台复制的专属 wss 接入点"
+.\.venv\Scripts\python.exe connect.py
+```
+
+在 [xiaozhi.me](https://xiaozhi.me/) 的“配置角色 → MCP 接入点”取得地址。请只在自己的电脑终端设置环境变量，**不要把地址发到聊天或提交到 GitHub**。
+
+首次查询饮水机前，在电脑上单独登录慧生活798：
+
+```powershell
+.\.venv\Scripts\python.exe water_client.py login
+.\.venv\Scripts\python.exe water_client.py bind 你的饮水机编号
+.\.venv\Scripts\python.exe water_client.py status
+```
+
+登录会打开图形验证码，并在终端让你输入手机号、验证码和短信验证码。凭证使用 Windows 当前用户的 DPAPI 加密，保存在本机 `.water798.bin`，已被 Git 忽略。饮水机编号要从你自己的设备标签或现有 App 读取。运行桥接程序后，可问小智“江财生活台连接好了吗”或“饮水机现在是什么状态”。
+
+住理生活的电脑端独立登录与查询：
+
+```powershell
+.\.venv\Scripts\python.exe shower_client.py login
+.\.venv\Scripts\python.exe shower_client.py bind 你的洗浴设备编号
+.\.venv\Scripts\python.exe shower_client.py status
+```
+
+登录仅在终端输入密码，不存储原始密码；会话使用 Windows 当前用户的 DPAPI 加密，保存在本机 `.shower.bin`，已被 Git 忽略。若服务要求图形验证码，当前电脑端流程会报错，此时仍需在 iPhone App 操作。
+
+## 接入方式
+
+```text
+小智设备 → xiaozhi.me 官方平台 → 专属 MCP 接入点
+                                  ↓
+                       本机运行的桥接程序
+                                  ↓
+                      慧生活798 / 住理生活接口
+```
+
+官方 MCP 接入点由用户在小智控制台取得。接入点地址包含访问凭证，不应提交到 GitHub。桥接程序运行时需要电脑保持开机并联网。iPhone App 里的钥匙串登录状态不能直接被电脑读取，因此桥接项目需要独立、由用户本人授权的登录流程。
+
+## 分阶段验收
+
+1. 只读：小智查询已绑定饮水机和洗浴设备的状态；无法登录、设备离线等情况明确报错。**已完成代码，尚需真实账号验证。**
+2. 写操作：在设备旁发起开水请求，在手机或本机界面核对设备并确认；结束接水和关水保持随时可用。
+3. 操作后重新查询设备状态与实际订单，不能把接口“接受请求”当成设备已执行或扣费已完成。
+
+喝水接入点参考现有江财生活台的 `Water798.swift`：`ui/app/dev/status`、`dev/start`、`dev/end`。洗澡接入点参考 `ShowerService.swift` 的 `prepareCloud`、`startCloud`、`endCloud`。这些接口和登录状态需在真实设备上复核。若洗浴设备只支持蓝牙控制，电脑上的桥接程序无法代替手机近场控制。
+
+## 安全约束
+
+- 密码、会话令牌、MCP 接入点和设备编号不得写进代码、日志或公开仓库。
+- 任何开水操作必须核对设备并由本人确认。语音模型不直接获得无需确认的扣费操作权限。
+- 不公开监听控制端口；默认只在本机使用。
+- 使用真实设备前，先验证结束和结算操作能可靠完成。
+
+## 待确认
+
+- 用户能否在小智控制台看到“配置角色 → MCP 接入点”。
+- 慧生活798和住理生活能否在桥接程序中独立登录；不导出 iPhone 钥匙串。
+- 洗浴设备的云端开关水是否已在真机上验证。
+
+参考：[小智 MCP 示例](https://github.com/78/mcp-calculator)、[小智官方项目](https://github.com/78/xiaozhi-esp32)。
+
