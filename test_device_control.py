@@ -31,7 +31,7 @@ class DeviceControlTests(unittest.TestCase):
         query.assert_not_called()
 
     def test_shower_start_rejects_changed_charge_before_order(self):
-        expected = {"name": "宿舍淋浴", "location": "A栋", "channel": 1, "prepaid": "5"}
+        expected = {"name": "宿舍淋浴", "location": "A栋", "channel": 1, "prepaid": "5", "balance": "20", "warning": ""}
         changed = dict(expected, prepaid="8")
         with patch.object(shower_control, "prepare", return_value=changed), \
                 patch.object(shower_control, "query") as query:
