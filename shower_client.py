@@ -38,7 +38,8 @@ def call(base, path, key, values, common=None, *, opener=None):
     params = signed_params(values, key, common)
     url = urllib.parse.urljoin(base, path) + "?" + urllib.parse.urlencode(sorted(params.items()))
     request = urllib.request.Request(url, headers={"Content-Type": "application/json"})
-    with (opener or urllib.request).open(request, timeout=15) as response:
+    open_url = opener.open if opener is not None else urllib.request.urlopen
+    with open_url(request, timeout=15) as response:
         envelope = json.loads(response.read(1_048_577))
     if envelope.get("result") is not True:
         raise ValueError(envelope.get("msg") or envelope.get("err_msg") or "住理生活请求失败")
