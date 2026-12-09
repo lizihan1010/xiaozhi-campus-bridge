@@ -15,11 +15,18 @@
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-$env:XIAOZHI_MCP_ENDPOINT = "从小智控制台复制的专属 wss 接入点"
-.\.venv\Scripts\python.exe connect.py
+.\start.ps1
 ```
 
-在 [xiaozhi.me](https://xiaozhi.me/) 的“配置角色 → MCP 接入点”取得地址。请只在自己的电脑终端设置环境变量，**不要把地址发到聊天或提交到 GitHub**。
+在 [xiaozhi.me](https://xiaozhi.me/) 的“配置角色 → MCP 接入点”取得地址。首次运行 `start.ps1` 时粘贴完整的 `wss://` 地址；输入不会显示在屏幕上。之后在项目目录执行 `.\start.ps1` 即可重新连接，不必再输入地址。地址会经 Windows 当前用户加密后存到被 Git 忽略的 `.xiaozhi-endpoint.txt`。换地址时运行 `.\start.ps1 -Reset`。**不要把地址发到聊天或提交到 GitHub**；之前在截图中露出的地址应在平台停用。
+
+PowerShell 如果提示禁止运行脚本，可在项目目录使用 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\start.ps1`。连接成功后保持窗口开启。
+
+## 怎样向小智提问
+
+`start.ps1` 只让小智官方平台发现这台电脑上的课程、饮水机和洗浴工具；它本身不是聊天窗口。要对话，先用绑定到**同一个智能体**的小智设备或电脑端语音客户端（例如 [py-xiaozhi](https://github.com/huangjunsen0406/py-xiaozhi/blob/main/README.zh.md)）。在客户端激活并绑定设备后，说“今天有什么课？”或“下一节课几点？”。如果控制台显示 MCP 在线但没有对话客户端，仍然无法在控制台的 MCP 页面输入问题。
+
+没有对话客户端时，可先在项目目录用 `.\.venv\Scripts\python.exe schedule.py today` 验证本机课表。语音调用是否成功还需在绑定的客户端实际测试。
 
 首次查询饮水机前，在电脑上单独登录慧生活798：
 
@@ -55,7 +62,7 @@ $env:SHOWER_PLATFORM_KEY = "从你本机江财生活台 ShowerService.swift 的 
 .\.venv\Scripts\python.exe schedule.py next
 ```
 
-导入后只在本机留下被 Git 忽略的 `.schedule.json`。课表在 iPhone 上有修改时，重新导出并执行一次导入命令；当前不是手机到电脑的自动同步。重启 `connect.py` 后，小智能发现 `campus_today_classes`、`campus_classes_on` 和 `campus_next_class`。
+导入后只在本机留下被 Git 忽略的 `.schedule.json`。课表在 iPhone 上有修改时，重新导出并执行一次导入命令；当前不是手机到电脑的自动同步。重启 `start.ps1` 后，小智能发现 `campus_today_classes`、`campus_classes_on` 和 `campus_next_class`。
 
 ## 接入方式
 
