@@ -41,6 +41,24 @@ def query(session, common, path, values):
     return shower_client.call(session["base"], path, session["key"], values, common)
 
 
+def diagnose_payment_gate():
+    """Read only the server fields that determine the local balance gate."""
+    session, device_id, common = context()
+    device = query(session, common, "webapi/v1/device/get_by_id", {"id": device_id})
+    profile = query(session, common, "webapi/v1/staff/get_user_detail_by_id", {"id": session["user_id"]})
+    config = query(session, common, "webapi/v1/app_setting/get_config", {})
+    if not all(isinstance(row, dict) for row in (device, profile, config)) or str(device.get("device_id")) != device_id:
+        raise ValueError("设备或计费配置返回格式异常")
+    balance = money(profile.get("balance"))
+    minimum = money(config.get("minimum_consume_balance"))
+    return {
+        "账户余额": str(balance),
+        "学校最低余额": str(minimum),
+        "低余额允许继续": number(config.get("continue_use_on_min_consume_balance_enabled")) == 1,
+        "设备空闲": number(device.get("status")) == 0 and number(device.get("consume_status"), 1) == 1,
+    }
+
+
 def running_order(session, common):
     try:
         row = query(session, common, "webapi/v1/consume/get_staff_last_record", {"staff_id": session["user_id"]})
@@ -187,4 +205,13 @@ def stop():
         if attempt < 9:
             time.sleep(1.5)
     return "关水请求已发送，订单仍在处理；请确认设备停止出水并在住理生活核对账单。"
+
+
+if __name__ == "__main__":
+    import sys
+
+    if len(sys.argv) == 2 and sys.argv[1] == "diagnose":
+        print(json.dumps(diagnose_payment_gate(), ensure_ascii=False))
+    else:
+        raise SystemExit("用法: shower_control.py diagnose")
 
