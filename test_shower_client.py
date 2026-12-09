@@ -1,4 +1,6 @@
 import tempfile
+import io
+import json
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -7,6 +9,13 @@ import shower_client
 
 
 class ShowerClientTests(unittest.TestCase):
+    def test_default_transport_uses_urlopen(self):
+        payload = json.dumps({"result": True, "data": {"device_id": 42}}).encode()
+        with patch.object(shower_client.urllib.request, "urlopen", return_value=io.BytesIO(payload)) as open_url:
+            result = shower_client.call("https://pm.whxinna.com/", "webapi/v1/device/get_by_id", "key", {"id": 42})
+        self.assertEqual(result, {"device_id": 42})
+        open_url.assert_called_once()
+
     def test_signature_is_stable_for_fixed_nonce_and_time(self):
         first = shower_client.signed_params({"id": 12}, "key", {"user_id": "7"}, timestamp=123, nonce="abc")
         second = shower_client.signed_params({"id": 12}, "key", {"user_id": "7"}, timestamp=123, nonce="abc")
