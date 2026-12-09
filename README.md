@@ -52,7 +52,7 @@ $env:SHOWER_PLATFORM_KEY = "从你本机江财生活台 ShowerService.swift 的 
 .\.venv\Scripts\python.exe shower_client.py status
 ```
 
-登录仅在终端输入密码，不存储原始密码；会话保存在本机 `.shower.bin`。若服务要求图形验证码，当前电脑端流程会报错，此时仍需在 iPhone App 操作。
+登录仅在终端输入密码；会话、登录信息和已绑定设备保存在本机 `.shower.bin`，由当前 Windows 用户加密，Git 不会上传该文件。登录过期时，桥接程序会自动重新登录，并保留同一账号的设备绑定；首次启用此功能，需要再运行一次 `.\bind-devices.cmd shower` 输入密码，此后同一账号无需重复输入设备编号。查询会在重新登录后重试一次；为避免重复下单或扣费，开水和关水请求不会自动重发。若服务要求图形验证码，当前电脑端流程会报错，此时仍需在 iPhone App 操作。
 
 如果手机端可以云端开水、小智却提示余额不足，可在项目目录运行 `.\.venv\Scripts\python.exe shower_control.py diagnose`。这只读取设备状态、账户余额和学校最低余额规则，不会下单，也不会打印登录凭证。请比较手机端同一设备的检查结果；不要仅为尝试其他支付方式而跳过余额规则。
 
