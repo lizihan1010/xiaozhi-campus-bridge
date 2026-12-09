@@ -1,6 +1,7 @@
 """Connect a local MCP stdio server to the official XiaoZhi MCP endpoint."""
 
 import asyncio
+import json
 import os
 import sys
 from pathlib import Path
@@ -23,16 +24,38 @@ async def relay(endpoint: str) -> None:
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.DEVNULL,
                 )
+                pending_calls = {}
 
                 async def from_xiaozhi() -> None:
                     async for message in socket:
                         if not isinstance(message, str):
                             continue
+                        try:
+                            payload = json.loads(message)
+                        except ValueError:
+                            payload = {}
+                        if isinstance(payload, dict):
+                            if payload.get("method") == "tools/list":
+                                print("小智正在读取工具列表。", flush=True)
+                            elif payload.get("method") == "tools/call":
+                                params = payload.get("params") or {}
+                                name = params.get("name") if isinstance(params, dict) else None
+                                if isinstance(name, str) and name.startswith("campus_") and name.replace("_", "").isalnum():
+                                    pending_calls[str(payload.get("id"))] = name
+                                    print(f"小智调用工具：{name}", flush=True)
                         process.stdin.write(message.encode("utf-8") + b"\n")
                         await process.stdin.drain()
 
                 async def to_xiaozhi() -> None:
                     while line := await process.stdout.readline():
+                        try:
+                            payload = json.loads(line)
+                        except ValueError:
+                            payload = {}
+                        if isinstance(payload, dict):
+                            name = pending_calls.pop(str(payload.get("id")), None)
+                            if name:
+                                print(f"工具已返回：{name}", flush=True)
                         await socket.send(line.decode("utf-8").rstrip("\r\n"))
 
                 tasks = [asyncio.create_task(from_xiaozhi()), asyncio.create_task(to_xiaozhi())]
