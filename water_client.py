@@ -1,4 +1,4 @@
-"""Read-only Hui Shenghuo 798 account and dispenser status access."""
+"""Hui Shenghuo 798 account and dispenser access."""
 
 import hashlib
 import http.cookiejar
@@ -77,6 +77,28 @@ def status():
     else:
         condition = "正在使用或状态未知"
     return {"name": device.get("name") or "饮水机", "condition": condition}
+
+
+def start():
+    state = load_local()
+    if not state.get("device"):
+        raise ValueError("尚未绑定饮水机编号")
+    before = status()
+    if before["condition"] != "空闲":
+        raise ValueError(f"设备当前为{before['condition']}，未发送开水请求")
+    checked_json(request("dev/start", query={
+        "did": state["device"], "upgrade": "true", "ptype": "91",
+        "args": "", "rcp": "false", "cnt": "1",
+    }, token=state["token"]))
+    return f"{before['name']}已接受开始接水请求；请在设备旁确认实际出水，勿重复发起。"
+
+
+def stop():
+    state = load_local()
+    if not state.get("device"):
+        raise ValueError("尚未绑定饮水机编号")
+    checked_json(request("dev/end", query={"did": state["device"], "rcp": "false"}, token=state["token"]))
+    return "结束接水请求已接受；请确认设备停止出水，并在慧生活798核对结算。"
 
 
 def login():
