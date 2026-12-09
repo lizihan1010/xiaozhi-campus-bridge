@@ -12,7 +12,6 @@ from pathlib import Path
 
 
 BASE = "https://i.ilife798.com/api/v1/"
-SALT = "aB3dF6hJ9kL2nP5rT8wY1eG4iM7oQ0v"
 STATE = Path(__file__).with_name(".water798.bin")
 
 
@@ -81,6 +80,9 @@ def status():
 
 
 def login():
+    salt = os.environ.get("WATER798_LOGIN_SALT", "")
+    if not salt:
+        raise ValueError("请在本机设置 WATER798_LOGIN_SALT")
     jar = http.cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     seed = str(time.time())
@@ -94,7 +96,7 @@ def login():
     captcha = input("图片验证码：").strip()
     checked_json(request("acc/login/code", body={"s": seed, "authCode": captcha, "un": phone}, opener=opener))
     sms = input("短信验证码：").strip()
-    sign = hashlib.md5(f"authCode={sms}&un={phone}{SALT}".encode()).hexdigest()
+    sign = hashlib.md5(f"authCode={sms}&un={phone}{salt}".encode()).hexdigest()
     result = checked_json(request("acc/login", query={"sign": sign}, body={"authCode": sms, "un": phone}, login=True, opener=opener))
     token = result.get("data", {}).get("al", {}).get("token")
     if not token:
