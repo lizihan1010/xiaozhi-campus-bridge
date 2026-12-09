@@ -36,9 +36,56 @@ class ShowerClientTests(unittest.TestCase):
 
     def test_session_encrypted_for_current_windows_user(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(shower_client, "STATE", Path(directory) / "shower.bin"):
-            shower_client.save_local({"key": "secret"}, "42")
+            shower_client.save_local({"key": "secret"}, "42", {"phone": "13800000000", "password": "123456"})
             self.assertEqual(shower_client.load_local()["session"]["key"], "secret")
             self.assertNotIn(b"secret", shower_client.STATE.read_bytes())
+            self.assertNotIn(b"123456", shower_client.STATE.read_bytes())
+
+    def test_expired_read_refreshes_login_and_keeps_device_binding(self):
+        old = {"base": "https://pm.whxinna.com/", "key": "old", "user_id": "1", "identitycode": "2", "pid": "3", "appid": "4"}
+        new = dict(old, key="new")
+        saved = {"session": old, "device": "42", "login": {"phone": "13800000000", "password": "123456", "platform_key": "platform"}}
+        common = {name: old[name] for name in ("user_id", "identitycode", "pid", "appid")}
+        with patch.object(shower_client, "load_local", return_value=saved), \
+                patch.object(shower_client, "login", return_value=new) as login, \
+                patch.object(shower_client, "call", side_effect=[ValueError("login_timeout"), {"device_id": 42}]) as call:
+            result = shower_client.account_call(old, "webapi/v1/device/get_by_id", {"id": "42"}, common)
+        self.assertEqual(result, {"device_id": 42})
+        self.assertEqual(old["key"], "new")
+        login.assert_called_once_with("13800000000", "123456", platform_key="platform")
+        self.assertEqual(call.call_count, 2)
+
+    def test_expired_order_is_not_sent_twice(self):
+        session = {"base": "https://pm.whxinna.com/", "key": "old", "user_id": "1", "identitycode": "2", "pid": "3", "appid": "4"}
+        with patch.object(shower_client, "call", side_effect=ValueError("login_timeout")) as call, \
+                patch.object(shower_client, "refresh_login", return_value=dict(session, key="new")):
+            with self.assertRaisesRegex(ValueError, "避免重复扣费"):
+                shower_client.account_call(session, "webapi/v1/consume/create_order", {}, {}, retry_on_expiry=False)
+        call.assert_called_once()
+
+    def test_expired_legacy_login_asks_for_one_time_manual_login(self):
+        session = {"key": "old"}
+        with patch.object(shower_client, "load_local", return_value={"session": session, "device": "42"}):
+            with self.assertRaisesRegex(ValueError, "重新登录并启用自动登录"):
+                shower_client.refresh_login(session)
+
+    def test_manual_relogin_retains_only_same_accounts_device(self):
+        response = {"server_info": {"server_addr": "https://pm.whxinna.com/", "session_secret": "new",
+                                    "server_appid": "3", "server_id": "4"},
+                    "user_info": {"id": "1", "identity_code": "2"}}
+        old = {"base": "https://pm.whxinna.com/", "user_id": "1"}
+        with tempfile.TemporaryDirectory() as directory:
+            state = Path(directory) / "shower.bin"
+            state.touch()
+            with patch.object(shower_client, "STATE", state), \
+                    patch.object(shower_client, "load_local", return_value={"session": old, "device": "42"}), \
+                    patch.object(shower_client, "call", return_value=response), \
+                    patch.object(shower_client, "save_local") as save:
+                shower_client.login("13800000000", "123456", platform_key="platform")
+                self.assertEqual(save.call_args.args[1], "42")
+                response["user_info"]["id"] = "99"
+                shower_client.login("13800000000", "123456", platform_key="platform")
+                self.assertEqual(save.call_args.args[1], "")
 
 
 if __name__ == "__main__":
