@@ -1,4 +1,5 @@
 import json
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,6 +9,12 @@ import water_client
 
 
 class WaterClientTests(unittest.TestCase):
+    def test_default_transport_uses_urlopen(self):
+        payload = b'{"code":0}'
+        with patch.object(water_client.urllib.request, "urlopen", return_value=io.BytesIO(payload)) as open_url:
+            self.assertEqual(water_client.request("ui/app/dev/status"), payload)
+        open_url.assert_called_once()
+
     def test_status_parses_idle_device_without_exposing_id(self):
         payload = {"code": 0, "data": {"device": {"name": "麦庐饮水机", "status": 1, "gene": {"status": 99}}}}
         with patch.object(water_client, "load_local", return_value={"token": "secret", "device": "123"}), patch.object(
