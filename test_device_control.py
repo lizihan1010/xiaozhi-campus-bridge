@@ -16,6 +16,14 @@ CONFIG = {"bath_enable": 1, "minimum_consume_balance": "2", "network_selection":
 
 
 class DeviceControlTests(unittest.TestCase):
+    def test_payment_diagnosis_only_reports_balance_gate(self):
+        with patch.object(shower_control, "context", return_value=(SESSION, "42", COMMON)), \
+                patch.object(shower_control, "query", side_effect=[DEVICE, PROFILE, CONFIG]):
+            result = shower_control.diagnose_payment_gate()
+        self.assertEqual(result, {"账户余额": "20", "学校最低余额": "2",
+                                  "低余额允许继续": False, "设备空闲": True})
+        self.assertNotIn("secret", str(result))
+
     def test_shower_prepare_blocks_pending_bills(self):
         results = [DEVICE, None, PROFILE, CONFIG, [{"order_id": "old"}]]
         with patch.object(shower_control, "context", return_value=(SESSION, "42", COMMON)), \
