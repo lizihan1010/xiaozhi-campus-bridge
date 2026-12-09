@@ -77,6 +77,13 @@ class DeviceControlTests(unittest.TestCase):
         self.assertEqual("已发送", result)
         start.assert_called_once_with(plan)
 
+    def test_zero_shower_balance_is_not_reported_as_a_block(self):
+        plan = {"name": "洗浴设备", "location": "宿舍", "prepaid": "1", "balance": "0", "warning": ""}
+        with patch.object(campus_tools, "shower_prepare", return_value=plan):
+            result = campus_tools.campus_shower_prepare()
+        self.assertIn("开水预检查已通过", result)
+        self.assertIn("余额为零本身不代表不能开水", result)
+
     def test_confirmation_timeout_denies_control(self):
         import subprocess
 
