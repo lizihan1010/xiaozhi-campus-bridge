@@ -40,6 +40,11 @@ class RetryReached(Exception):
 
 
 class RelayTest(unittest.IsolatedAsyncioTestCase):
+    def test_speaker_id_probe_checks_only_rpc_metadata(self):
+        self.assertTrue(connect.has_speaker_id({"params": {"_meta": {"speakerId": "id-1"}}}))
+        self.assertFalse(connect.has_speaker_id({"params": {"arguments": {"speakerId": "id-1"}}}))
+        self.assertFalse(connect.has_speaker_id({"params": {"_meta": {"speakerName": "A"}}}))
+
     async def test_clean_socket_close_reaches_retry(self):
         process = IdleProcess()
 
