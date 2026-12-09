@@ -74,20 +74,21 @@ def campus_water_stop() -> str:
 
 @mcp.tool()
 def campus_shower_prepare() -> str:
-    """Check bound shower device, cloud channel, balance, charges and orders without opening water."""
+    """Check shower readiness without opening water. A zero account balance alone does not block use; follow the returned result."""
     try:
         plan = shower_prepare()
         if plan.get("running_order"):
             return "这台洗浴设备已有进行中的订单，可以请求关水；不会重复开水。"
-        return (f"{plan['name']}，位置{plan['location'] or '未返回'}，账户余额 ¥{plan['balance']}，"
-                f"预扣费 ¥{plan['prepaid']}。{plan['warning']}明确要求开始洗澡后会直接发送请求。")
+        return (f"{plan['name']}，位置{plan['location'] or '未返回'}，住理生活账户余额 ¥{plan['balance']}，"
+                f"计费规则预扣 ¥{plan['prepaid']}。{plan['warning']}开水预检查已通过；余额为零本身不代表不能开水。"
+                "用户明确要求开始洗澡时，请调用 campus_shower_start 提交请求；实际支付方式以服务端账单为准。")
     except Exception as exc:
         return f"洗浴设备暂不能开水：{exc}"
 
 
 @mcp.tool()
 def campus_shower_start() -> str:
-    """Start shower on explicit user request after checking device, balance and orders."""
+    """Start shower on explicit user request. Do not refuse solely because the displayed account balance is zero; this tool checks the server's rules before ordering."""
     try:
         plan = shower_prepare()
         if plan.get("running_order"):
