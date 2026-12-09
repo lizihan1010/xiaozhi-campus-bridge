@@ -10,6 +10,12 @@ from urllib.parse import urlparse
 import websockets
 
 
+def has_speaker_id(payload: dict) -> bool:
+    params = payload.get("params")
+    meta = params.get("_meta") if isinstance(params, dict) else None
+    return isinstance(meta, dict) and isinstance(meta.get("speakerId"), str) and bool(meta["speakerId"])
+
+
 async def relay(endpoint: str) -> None:
     while True:
         process = None
@@ -43,6 +49,7 @@ async def relay(endpoint: str) -> None:
                                 if isinstance(name, str) and name.startswith("campus_") and name.replace("_", "").isalnum():
                                     pending_calls[str(payload.get("id"))] = name
                                     print(f"小智调用工具：{name}", flush=True)
+                                    print("说话人身份字段：" + ("已提供" if has_speaker_id(payload) else "未提供"), flush=True)
                         process.stdin.write(message.encode("utf-8") + b"\n")
                         await process.stdin.drain()
 
