@@ -7,6 +7,8 @@ confirmation path have been implemented and verified on real hardware.
 from mcp.server.fastmcp import FastMCP
 from water_client import status as water_status
 from shower_client import status as shower_status
+from schedule import LOCAL_TIME, day_summary, next_summary
+from datetime import date, datetime
 
 
 mcp = FastMCP("Jiangcai Campus Life")
@@ -47,6 +49,33 @@ def campus_shower_status() -> str:
         return f"{result['name']}：{result['condition']}{location}。本工具不会开水或扣费。"
     except Exception as exc:
         return f"洗浴设备状态暂不可查：{exc}"
+
+
+@mcp.tool()
+def campus_today_classes() -> str:
+    """Read today's actual CampusLife timetable, including week rules and locations."""
+    try:
+        return day_summary(datetime.now(LOCAL_TIME).date())
+    except Exception as exc:
+        return f"课表暂不可查：{exc}"
+
+
+@mcp.tool()
+def campus_classes_on(day: str) -> str:
+    """Read CampusLife classes on an ISO date (YYYY-MM-DD)."""
+    try:
+        return day_summary(date.fromisoformat(day))
+    except Exception as exc:
+        return f"课表暂不可查：{exc}"
+
+
+@mcp.tool()
+def campus_next_class() -> str:
+    """Read the next upcoming CampusLife class and its location."""
+    try:
+        return next_summary()
+    except Exception as exc:
+        return f"课表暂不可查：{exc}"
 
 
 if __name__ == "__main__":
