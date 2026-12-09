@@ -4,6 +4,7 @@ import base64
 import binascii
 import hashlib
 import json
+import os
 import secrets
 import string
 import time
@@ -13,7 +14,6 @@ from pathlib import Path
 
 
 PLATFORM = "https://pm.whxinna.com/"
-PLATFORM_KEY = "6d5dbb85b949447a95ff8fda9a9b759b"
 STATE = Path(__file__).with_name(".shower.bin")
 
 
@@ -77,7 +77,10 @@ def load_local():
 def login(phone, password):
     if len(phone) != 11 or not phone.isdigit() or len(password) != 6 or not password.isdigit():
         raise ValueError("手机号需为 11 位，密码需为 6 位数字")
-    result = call(PLATFORM, "webapi/users/login", PLATFORM_KEY, {
+    key = os.environ.get("SHOWER_PLATFORM_KEY", "")
+    if not key:
+        raise ValueError("请在本机设置 SHOWER_PLATFORM_KEY")
+    result = call(PLATFORM, "webapi/users/login", key, {
         "appVersion": "3.12.8", "systemType": "ios", "deviceModel": "CampusLife",
         "deviceToken": secrets.token_hex(16), "pwd": password, "phone": phone,
         "code": "", "user_extends": {"isAlipayAppExist": False},
