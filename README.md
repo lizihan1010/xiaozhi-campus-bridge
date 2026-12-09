@@ -6,6 +6,8 @@
 
 **第一阶段可运行：小智能查询已绑定的慧生活798饮水机和住理生活洗浴设备状态。所有开水、关水操作尚未启用。** 两项状态查询仍需用真实账号和设备验证。
 
+课表可以从江财生活台现有的 JSON 备份导入电脑，小智随后可回答今天、指定日期和下一节课的问题。导入只保存课程和学期开始时间；备份里的待办、笔记与学习通绑定不会保存到桥接项目。
+
 ## 运行第一阶段
 
 在 Windows 电脑安装 Python 3.10 或更新版本，然后在本目录执行：
@@ -40,6 +42,20 @@ $env:SHOWER_PLATFORM_KEY = "从你本机江财生活台 ShowerService.swift 的 
 ```
 
 登录仅在终端输入密码，不存储原始密码；会话使用 Windows 当前用户的 DPAPI 加密，保存在本机 `.shower.bin`，已被 Git 忽略。若服务要求图形验证码，当前电脑端流程会报错，此时仍需在 iPhone App 操作。
+
+## 把江财生活台课表交给小智
+
+在 iPhone App 的“我的 → 数据与备份”点“生成 JSON 备份”，再点“分享或保存备份”，把 `江财生活台备份.json` 保存到这台电脑。不要将完整备份上传到公开 GitHub 仓库，因为它还含有待办和笔记。
+
+在电脑的项目目录运行：
+
+```powershell
+.\.venv\Scripts\python.exe schedule.py import "C:\备份文件实际所在路径\江财生活台备份.json"
+.\.venv\Scripts\python.exe schedule.py today
+.\.venv\Scripts\python.exe schedule.py next
+```
+
+导入后只在本机留下被 Git 忽略的 `.schedule.json`。课表在 iPhone 上有修改时，重新导出并执行一次导入命令；当前不是手机到电脑的自动同步。重启 `connect.py` 后，小智能发现 `campus_today_classes`、`campus_classes_on` 和 `campus_next_class`。
 
 ## 接入方式
 
