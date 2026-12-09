@@ -35,7 +35,15 @@ async def relay(endpoint: str) -> None:
                     while line := await process.stdout.readline():
                         await socket.send(line.decode("utf-8").rstrip("\r\n"))
 
-                await asyncio.gather(from_xiaozhi(), to_xiaozhi())
+                tasks = [asyncio.create_task(from_xiaozhi()), asyncio.create_task(to_xiaozhi())]
+                try:
+                    done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+                    for task in done:
+                        await task
+                finally:
+                    for task in tasks:
+                        task.cancel()
+                    await asyncio.gather(*tasks, return_exceptions=True)
         except (OSError, websockets.WebSocketException) as exc:
             print(f"连接中断：{type(exc).__name__}；5 秒后重试", file=sys.stderr)
         finally:
