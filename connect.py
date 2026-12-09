@@ -14,6 +14,7 @@ async def relay(endpoint: str) -> None:
         process = None
         try:
             async with websockets.connect(endpoint, max_size=2**20) as socket:
+                print("已连接小智 MCP 接入点；等待工具发现和语音调用。", flush=True)
                 process = await asyncio.create_subprocess_exec(
                     sys.executable,
                     "-u",
