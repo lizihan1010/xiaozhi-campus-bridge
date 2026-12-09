@@ -22,6 +22,7 @@ $env:XIAOZHI_MCP_ENDPOINT = "从小智控制台复制的专属 wss 接入点"
 首次查询饮水机前，在电脑上单独登录慧生活798：
 
 ```powershell
+$env:WATER798_LOGIN_SALT = "从你本机江财生活台 Water798.swift 的 loginSalt 读取"
 .\.venv\Scripts\python.exe water_client.py login
 .\.venv\Scripts\python.exe water_client.py bind 你的饮水机编号
 .\.venv\Scripts\python.exe water_client.py status
@@ -32,6 +33,7 @@ $env:XIAOZHI_MCP_ENDPOINT = "从小智控制台复制的专属 wss 接入点"
 住理生活的电脑端独立登录与查询：
 
 ```powershell
+$env:SHOWER_PLATFORM_KEY = "从你本机江财生活台 ShowerService.swift 的 platformKey 读取"
 .\.venv\Scripts\python.exe shower_client.py login
 .\.venv\Scripts\python.exe shower_client.py bind 你的洗浴设备编号
 .\.venv\Scripts\python.exe shower_client.py status
