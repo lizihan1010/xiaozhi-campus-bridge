@@ -47,22 +47,27 @@ class DeviceControlTests(unittest.TestCase):
                 shower_control.stop()
         query.assert_not_called()
 
-    def test_water_denied_on_pc_never_starts(self):
+    def test_water_starts_without_pc_confirmation_when_idle(self):
         with patch.object(campus_tools, "water_status", return_value={"name": "饮水机", "condition": "空闲"}), \
-                patch.object(campus_tools, "approved", return_value=False), \
+                patch.object(campus_tools, "water_start", return_value="已发送") as start:
+            result = campus_tools.campus_water_start()
+        self.assertEqual("已发送", result)
+        start.assert_called_once_with()
+
+    def test_water_does_not_start_when_busy(self):
+        with patch.object(campus_tools, "water_status", return_value={"name": "饮水机", "condition": "正在使用"}), \
                 patch.object(campus_tools, "water_start") as start:
             result = campus_tools.campus_water_start()
         self.assertIn("未发送", result)
         start.assert_not_called()
 
-    def test_shower_denied_on_pc_never_starts(self):
+    def test_shower_starts_without_pc_confirmation_after_prepare(self):
         plan = {"name": "宿舍淋浴", "location": "A栋", "prepaid": "5", "balance": "20", "warning": ""}
         with patch.object(campus_tools, "shower_prepare", return_value=plan), \
-                patch.object(campus_tools, "approved", return_value=False), \
-                patch.object(campus_tools, "shower_start") as start:
+                patch.object(campus_tools, "shower_start", return_value="已发送") as start:
             result = campus_tools.campus_shower_start()
-        self.assertIn("未发送", result)
-        start.assert_not_called()
+        self.assertEqual("已发送", result)
+        start.assert_called_once_with(plan)
 
     def test_confirmation_timeout_denies_control(self):
         import subprocess
