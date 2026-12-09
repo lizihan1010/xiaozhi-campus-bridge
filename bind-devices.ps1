@@ -43,9 +43,14 @@ try {
             Write-Host 'Shower login: enter your phone and six-digit password on this computer.'
             & $python shower_client.py login
             if ($LASTEXITCODE -ne 0) { throw 'Shower login failed; no device was bound.' }
-            $device = Read-Host 'Shower device number shown in CampusLife'
-            & $python shower_client.py bind $device
-            if ($LASTEXITCODE -ne 0) { throw 'Shower device binding failed.' }
+            & $python shower_client.py bound
+            if ($LASTEXITCODE -ne 0) {
+                $device = Read-Host 'Shower device number shown in CampusLife'
+                & $python shower_client.py bind $device
+                if ($LASTEXITCODE -ne 0) { throw 'Shower device binding failed.' }
+            } else {
+                Write-Host 'Existing shower device binding retained.'
+            }
             & $python shower_client.py status
             if ($LASTEXITCODE -ne 0) { throw 'Shower status check failed.' }
         } finally {
