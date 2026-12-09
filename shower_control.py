@@ -38,7 +38,12 @@ def context():
 
 
 def query(session, common, path, values):
-    return shower_client.call(session["base"], path, session["key"], values, common)
+    return shower_client.account_call(
+        session, path, values, common,
+        retry_on_expiry=path not in (
+            "webapi/v1/consume/create_order", "webapi/v1/consume/remote_end_order",
+            "webapi/v1/device/collect_gprs_device_status"),
+    )
 
 
 def diagnose_payment_gate():
