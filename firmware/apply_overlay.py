@@ -37,8 +37,8 @@ def apply(source: Path) -> None:
         'if(CONFIG_BOARD_TYPE_BREAD_COMPACT_WIFI)\n',
         'if(CONFIG_BOARD_TYPE_CAMPUS_C3)\n'
         '    set(BOARD_DIR "campus/c3-supermini")\n'
-        '    set(BUILTIN_TEXT_FONT font_puhui_basic_14_1)\n'
-        '    set(BUILTIN_ICON_FONT font_awesome_14_1)\n'
+        '    set(BUILTIN_TEXT_FONT font_noto_sans_basic_14_1)\n'
+        '    set(BUILTIN_ICON_FONT font_material_symbols_14_1)\n'
         'elseif(CONFIG_BOARD_TYPE_BREAD_COMPACT_WIFI)\n')
     replace_once(cmake,
         'set(MAIN_PRIV_REQUIRES_EXTRA "")\n',
