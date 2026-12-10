@@ -8,3 +8,4 @@ __pycache__/
 .xiaozhi-endpoint.txt
 esp32c3-original-4mb.bin
 .pip-temp/
+firmware/out/
