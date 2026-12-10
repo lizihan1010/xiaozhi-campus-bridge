@@ -1,0 +1,39 @@
+name: Build Campus C3 firmware
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - firmware/**
+      - .github/workflows/firmware-c3.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:release-v6.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get pinned XiaoZhi source
+        run: |
+          git clone https://github.com/78/xiaozhi-esp32.git source
+          git -C source checkout aef367f23bea76b31ba5e95ce29efd8ed9a81a8c
+      - name: Install Campus board overlay
+        run: python3 firmware/apply_overlay.py source
+      - name: Build firmware
+        working-directory: source
+        shell: bash
+        run: |
+          source "$IDF_PATH/export.sh"
+          python3 scripts/build.py campus/c3-supermini \
+            --name campus-c3-supermini-4m \
+            --language zh-CN \
+            --wake-word disabled
+      - uses: actions/upload-artifact@v4
+        with:
+          name: campus-c3-supermini-4m
+          path: source/build/merged-binary.bin
+          if-no-files-found: error
