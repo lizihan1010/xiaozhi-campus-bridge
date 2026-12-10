@@ -53,7 +53,7 @@ def campus_shower_status() -> str:
 
 @mcp.tool()
 def campus_water_start() -> str:
-    """用户说“打开饮水机”“开启饮水机”“开始接水”“给我接水”时，启动已绑定饮水机；先检查设备空闲。"""
+    """仅在用户明确说“打开饮水机”“开始接水”等开水指令时启动已绑定饮水机。启动后保持出水，切勿自行调用 campus_water_stop。"""
     try:
         before = water_status()
         if before["condition"] != "空闲":
@@ -65,7 +65,7 @@ def campus_water_start() -> str:
 
 @mcp.tool()
 def campus_water_stop() -> str:
-    """用户说“关闭饮水机”“停止接水”“结束接水”时，停止已绑定饮水机出水。"""
+    """仅在用户当前明确说“关闭饮水机”“停止接水”“结束接水”等关水指令时调用。不可因已开水、工具返回或对话结束而自行关水。"""
     try:
         return water_stop()
     except Exception as exc:
