@@ -53,7 +53,7 @@ def campus_shower_status() -> str:
 
 @mcp.tool()
 def campus_water_start() -> str:
-    """Start water on explicit user request after confirming the bound dispenser is idle."""
+    """用户说“打开饮水机”“开启饮水机”“开始接水”“给我接水”时，启动已绑定饮水机；先检查设备空闲。"""
     try:
         before = water_status()
         if before["condition"] != "空闲":
@@ -65,7 +65,7 @@ def campus_water_start() -> str:
 
 @mcp.tool()
 def campus_water_stop() -> str:
-    """End water on explicit user request; keep emergency stop immediately available."""
+    """用户说“关闭饮水机”“停止接水”“结束接水”时，停止已绑定饮水机出水。"""
     try:
         return water_stop()
     except Exception as exc:
