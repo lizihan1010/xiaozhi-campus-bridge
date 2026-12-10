@@ -6,4 +6,5 @@ __pycache__/
 .shower.bin
 .schedule.json
 .xiaozhi-endpoint.txt
-
+esp32c3-original-4mb.bin
+.pip-temp/
