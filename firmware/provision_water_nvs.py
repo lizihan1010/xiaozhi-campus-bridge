@@ -45,6 +45,7 @@ def main() -> None:
         generate_partition(state.get("token", ""), state.get("device", ""), image)
         subprocess.run(
             [sys.executable, "-m", "esptool", "--chip", "esp32c3", "--port", args.port,
+             "--after", "no_reset",
              "write_flash", NVS_OFFSET, str(image)],
             check=True,
         )
