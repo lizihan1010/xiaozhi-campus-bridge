@@ -27,7 +27,7 @@ jobs:
         run: |
           source "$IDF_PATH/export.sh"
           python3 scripts/build.py campus/c3-supermini \
-            --name campus-c3-supermini-idf602-4m \
+            --name campus-c3-supermini-4m \
             --language zh-CN \
             --wake-word disabled
       - uses: actions/upload-artifact@v4
