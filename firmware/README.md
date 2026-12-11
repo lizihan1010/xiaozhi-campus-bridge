@@ -15,7 +15,7 @@
 
 ### 蓝牙配网试验版
 
-`campus-c3-supermini-blufi-4m` 是基于同一版开源小智源码的独立构建，保留现有板级接线和饮水机工具，改用上游的 ESP-BluFi 配网。手机需要在 **EspBlufi 应用的蓝牙设备列表**中寻找 `Xiaozhi-Blufi`；手机系统的 Wi-Fi 列表不会出现 `Xiaozhi-61A1`。在设备没有已保存的 Wi-Fi，或连接失败进入配网模式后再搜索。Espressif IDF 6 的 BluFi 安全协议与旧版客户端可能不兼容，实际手机配网效果须经真机验证。
+`campus-c3-supermini-blufi-4m` 是基于同一版开源小智源码的独立构建，保留现有板级接线和饮水机工具，改用上游的 ESP-BluFi 配网。手机需要在 **EspBlufi 应用的蓝牙设备列表**中寻找 `Xiaozhi-Blufi`；手机系统的 Wi-Fi 列表不会出现 `Xiaozhi-61A1`。iPhone 版 EspBlufi 默认只显示名称以 `BLUFI` 开头的设备：先点首页右上角的菜单图标，打开“设置”，把“设备过滤/筛选”改为 `Xiaozhi`，再返回首页下拉刷新。在设备没有已保存的 Wi-Fi，或连接失败约 60 秒进入配网流程后再搜索。此版本进入蓝牙配网时 OLED 可能仍显示“正在初始化”；串口出现 `BLUFI init finish` 才能确认蓝牙配网已启动。Espressif IDF 6 的 BluFi 安全协议与旧版客户端可能不兼容，实际手机配网效果须经真机验证。
 
 GitHub Actions 会同时生成原热点版和蓝牙试验版两个产物。使用蓝牙版 ZIP 可在项目根目录执行 `.\.venv\Scripts\python.exe flash-app-update.py --image .\campus-c3-supermini-blufi-4m.zip --port COM3`，只替换程序分区，保留已保存的 Wi-Fi 与饮水机配置。运行前关闭串口监视器，确认 ZIP 是本板型的构建产物。蓝牙配网改变的是凭据录入方式；若设备仍报 `WiFi disconnected, reason: 2`，还须检查路由器认证或密码，不能靠换配网方式消除。
 
