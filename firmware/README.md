@@ -13,6 +13,12 @@
 
 ## 集成到开源小智固件
 
+### 蓝牙配网试验版
+
+`campus-c3-supermini-blufi-4m` 是基于同一版开源小智源码的独立构建，保留现有板级接线和饮水机工具，改用上游的 ESP-BluFi 配网。手机需要在 **EspBlufi 应用的蓝牙设备列表**中寻找 `Xiaozhi-Blufi`；手机系统的 Wi-Fi 列表不会出现 `Xiaozhi-61A1`。在设备没有已保存的 Wi-Fi，或连接失败进入配网模式后再搜索。Espressif IDF 6 的 BluFi 安全协议与旧版客户端可能不兼容，实际手机配网效果须经真机验证。
+
+GitHub Actions 会同时生成原热点版和蓝牙试验版两个产物。使用蓝牙版 ZIP 可在项目根目录执行 `.\.venv\Scripts\python.exe flash-app-update.py --image .\campus-c3-supermini-blufi-4m.zip --port COM3`，只替换程序分区，保留已保存的 Wi-Fi 与饮水机配置。运行前关闭串口监视器，确认 ZIP 是本板型的构建产物。蓝牙配网改变的是凭据录入方式；若设备仍报 `WiFi disconnected, reason: 2`，还须检查路由器认证或密码，不能靠换配网方式消除。
+
 1. 取得 `78/xiaozhi-esp32` 的 `aef367f23bea76b31ba5e95ce29efd8ed9a81a8c` 版本源码，用 `python firmware/apply_overlay.py 源码目录` 安装本板型。该版本使用 ESP-IDF release/v6.1。
 2. 在 ESP-IDF 环境运行 `python scripts/build.py campus/c3-supermini --name campus-c3-supermini-4m --language zh-CN --wake-word disabled`。首次版本使用触摸开始对话，暂不启用唤醒词。GitHub Actions 可自动完成同样的编译。
 3. 编译完成后，先下载并核对 `campus-c3-supermini-4m` 构建产物。电脑本机的编译文件位于 `firmware/out/campus-c3-supermini-4m.bin`。原固件备份是项目根目录的 `esp32c3-original-4mb.bin`，切勿删除。
