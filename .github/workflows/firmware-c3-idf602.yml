@@ -1,9 +1,10 @@
-name: Build Campus C3 IDF 6.0.2 diagnostic
+name: Build Campus C3 Wi-Fi defaults diagnostic
 
 on:
   push:
     paths:
       - .github/workflows/firmware-c3-idf602.yml
+      - firmware/board/config.json
 
 permissions:
   contents: read
@@ -32,7 +33,7 @@ jobs:
             --wake-word disabled
       - uses: actions/upload-artifact@v4
         with:
-          name: campus-c3-supermini-idf602-4m
+          name: campus-c3-supermini-wifi-defaults-4m
           path: source/build/merged-binary.bin
           if-no-files-found: error
 
