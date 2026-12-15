@@ -54,10 +54,9 @@ Result Parse(const std::string& body, cJSON** root) {
     }
     cJSON* code = cJSON_GetObjectItemCaseSensitive(*root, "code");
     if (!cJSON_IsNumber(code) || code->valueint != 0) {
-        std::string message = Text(*root, "msg");
         cJSON_Delete(*root);
         *root = nullptr;
-        return {false, message.empty() ? "服务拒绝请求" : message};
+        return {false, "服务拒绝请求，请检查登录状态和订单"};
     }
     return {true, ""};
 }
@@ -77,6 +76,7 @@ Result Client::Get(const std::string& path, const std::string& query, std::strin
     config.event_handler = Receive;
     config.user_data = body;
     config.timeout_ms = 15000;
+    config.disable_auto_redirect = true;
     config.crt_bundle_attach = esp_crt_bundle_attach;
     esp_http_client_handle_t client = esp_http_client_init(&config);
     if (!client) return {false, "网络连接初始化失败"};
@@ -112,7 +112,7 @@ Result Client::Status(DeviceStatus* out) const {
     out->name = Text(device, "name");
     if (out->name.empty()) out->name = "饮水机";
     out->condition = link->valueint == 0 ? "离线" :
-        running->valueint == 99 ? "空闲" :
+        link->valueint == 1 && running->valueint == 99 ? "空闲" :
         running->valueint == 98 ? "停用" : "正在使用或状态未知";
     cJSON_Delete(root);
     return {true, ""};

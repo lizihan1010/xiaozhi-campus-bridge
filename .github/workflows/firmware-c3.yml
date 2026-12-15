@@ -17,7 +17,6 @@ jobs:
       matrix:
         variant:
           - campus-c3-supermini-4m
-          - campus-c3-supermini-blufi-4m
     runs-on: ubuntu-latest
     container:
       image: espressif/idf:release-v6.1
@@ -37,7 +36,10 @@ jobs:
           python3 scripts/build.py campus/c3-supermini \
             --name ${{ matrix.variant }} \
             --language zh-CN \
-            --wake-word disabled
+            --wake-word wn9s_nihaoxiaozhi
+          grep -q '^CONFIG_USE_ESP_WAKE_WORD=y' sdkconfig
+          grep -q '^CONFIG_ESP_MAIN_TASK_STACK_SIZE=14336' sdkconfig
+          grep -q 'campus4m.csv' sdkconfig
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.variant }}

@@ -45,11 +45,20 @@ def apply(source: Path) -> None:
         'set(MAIN_PRIV_REQUIRES_EXTRA "")\n'
         'list(APPEND MAIN_PRIV_REQUIRES_EXTRA water798)\n')
 
+    # XiaoZhi applies its display timezone to the system clock. API signatures
+    # need a UTC timestamp, so keep the offset used by this exact OTA response.
+    ota = source / "main" / "ota.cc"
+    replace_once(ota, '#include "ota.h"', '#include "ota.h"\n#include "shower.h"')
+    replace_once(ota, '            settimeofday(&tv, NULL);',
+        '            if (settimeofday(&tv, NULL) == 0) {\n'
+        '                shower::SetClockOffset(cJSON_IsNumber(timezone_offset) ? timezone_offset->valueint : 0);\n'
+        '            }')
+    shutil.copy2(firmware / "campus4m.csv", source / "partitions" / "v2" / "campus4m.csv")
     board_target.mkdir(parents=True)
     for name in ("campus_c3_board.cc", "config.h", "config.json"):
         shutil.copy2(firmware / "board" / name, board_target / name)
     component_target.mkdir(parents=True)
-    for name in ("CMakeLists.txt", "water798_client.h", "water798_client.cc", "water798_mcp.h"):
+    for name in ("CMakeLists.txt", "water798_client.h", "water798_client.cc", "water798_mcp.h", "shower.h", "shower.cc"):
         shutil.copy2(firmware / name, component_target / name)
 
 

@@ -11,6 +11,7 @@
 #include <esp_lcd_panel_ops.h>
 #include <esp_lcd_panel_vendor.h>
 #include <esp_log.h>
+#include <esp_wifi.h>
 
 class CampusC3Board : public WifiBoard {
 private:
@@ -77,6 +78,17 @@ public:
         InitializeDisplay();
         InitializeButtons();
         water798::RegisterWaterTools();
+    }
+
+    void SetNetworkEventCallback(NetworkEventCallback cb) override {
+        WifiBoard::SetNetworkEventCallback([cb](NetworkEvent event, const std::string& data) {
+            if (event == NetworkEvent::Scanning || event == NetworkEvent::Connecting ||
+                event == NetworkEvent::Connected || event == NetworkEvent::WifiConfigModeEnter) {
+                auto err = esp_wifi_set_max_tx_power(34);
+                ESP_LOGI("CampusC3", "WiFi TX limit requested 8.5 dBm: %s", esp_err_to_name(err));
+            }
+            if (cb) cb(event, data);
+        });
     }
 
     Led* GetLed() override {
