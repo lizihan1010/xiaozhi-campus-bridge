@@ -55,8 +55,9 @@ def apply(source: Path) -> None:
         '            }')
     shutil.copy2(firmware / "campus4m.csv", source / "partitions" / "v2" / "campus4m.csv")
     board_target.mkdir(parents=True)
-    for name in ("campus_c3_board.cc", "config.h", "config.json"):
+    for name in ("campus_c3_board.cc", "config.h", "config.json", "robot_motion.h", "robot_face.h"):
         shutil.copy2(firmware / "board" / name, board_target / name)
+    shutil.copy2(firmware / "board_pins.h", board_target / "board_pins.h")
     component_target.mkdir(parents=True)
     for name in ("CMakeLists.txt", "water798_client.h", "water798_client.cc", "water798_mcp.h", "shower.h", "shower.cc"):
         shutil.copy2(firmware / name, component_target / name)

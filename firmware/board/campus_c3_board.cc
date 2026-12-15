@@ -6,6 +6,7 @@
 #include "led/single_led.h"
 #include "config.h"
 #include "water798_mcp.h"
+#include "robot_face.h"
 
 #include <driver/i2c_master.h>
 #include <esp_lcd_panel_ops.h>
@@ -19,6 +20,7 @@ private:
     esp_lcd_panel_io_handle_t panel_io_ = nullptr;
     esp_lcd_panel_handle_t panel_ = nullptr;
     Display* display_ = nullptr;
+    cardboard::Head head_;
     Button boot_button_;
     Button touch_button_;
 
@@ -54,11 +56,28 @@ private:
             return;
         }
         ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(panel_, true));
-        display_ = new OledDisplay(panel_io_, panel_, DISPLAY_WIDTH, DISPLAY_HEIGHT,
+        display_ = new cardboard::FaceDisplay(head_, panel_io_, panel_, DISPLAY_WIDTH, DISPLAY_HEIGHT,
                                    DISPLAY_MIRROR_X, DISPLAY_MIRROR_Y);
     }
 
     void InitializeButtons() {
+        boot_button_.OnLongPress([this]() {
+            bool paused = !head_.paused.load();
+            head_.paused = paused;
+            Application::GetInstance().Schedule([this, paused]() {
+                Settings("head", true).SetBool("paused", paused);
+                display_->ShowNotification(paused ? "舵机暂停" : "舵机开启");
+            });
+        });
+        boot_button_.OnDoubleClick([this]() {
+            bool reverse = !head_.reverse.load();
+            head_.command = cardboard::Gesture::Center;
+            head_.reverse = reverse;
+            Application::GetInstance().Schedule([this, reverse]() {
+                Settings("head", true).SetBool("reverse", reverse);
+                display_->ShowNotification(reverse ? "左右反向" : "左右正常");
+            });
+        });
         boot_button_.OnClick([this]() {
             auto& app = Application::GetInstance();
             if (app.GetDeviceState() == kDeviceStateStarting) {
@@ -67,17 +86,39 @@ private:
                 app.ToggleChatState();
             }
         });
-        touch_button_.OnPressDown([]() {
+        touch_button_.OnPressDown([this]() {
+            head_.command = cardboard::Gesture::Wink;
             Application::GetInstance().ToggleChatState();
         });
     }
 
+    void RegisterGestures() {
+        McpServer::GetInstance().AddTool("self.robot.gesture",
+            "让机器人做一次动作。action 可选 nod 点头、shake 摇头、left 向左看、right 向右看、center 回正、wink 眨眼。",
+            PropertyList({Property("action", kPropertyTypeString)}),
+            [this](const PropertyList& args) -> ReturnValue {
+                using cardboard::Gesture;
+                auto name = args["action"].value<std::string>();
+                Gesture g = name == "nod" ? Gesture::Nod : name == "shake" ? Gesture::Shake :
+                            name == "left" ? Gesture::Left : name == "right" ? Gesture::Right :
+                            name == "center" ? Gesture::Center : name == "wink" ? Gesture::Wink :
+                            Gesture::None;
+                if (g == Gesture::None) return std::string("不支持这个动作。");
+                if (head_.paused.load() && g != Gesture::Wink)
+                    return std::string("舵机暂停中，长按 BOOT 恢复。");
+                head_.command = g;
+                return std::string("已安排动作。");
+            });
+    }
+
 public:
-    CampusC3Board() : boot_button_(BOOT_BUTTON_GPIO),
+    CampusC3Board() : boot_button_(BOOT_BUTTON_GPIO, false, 2000),
                       touch_button_(TOUCH_BUTTON_GPIO, true) {
+        head_.init();
         InitializeDisplay();
         InitializeButtons();
         water798::RegisterWaterTools();
+        RegisterGestures();
     }
 
     void SetNetworkEventCallback(NetworkEventCallback cb) override {
