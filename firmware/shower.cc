@@ -105,13 +105,108 @@ bool decode(char* p) {
     return bits < 6;
 }
 
+// get_config can exceed 27 KB before decoding. Stream the data string and
+// retain only the four top-level fields needed for admission checks.
+struct ConfigStream {
+    S member, selected = "{";
+    size_t received = 0;
+    int depth = 0;
+    unsigned acc = 0, bits = 0, seen = 0;
+    bool quoted = false, escape = false, closed = false, padding = false;
+    bool in_data = false, complete = false;
+
+    bool take_member() {
+        const char* keys[] = {"network_selection", "bath_enable", "minimum_consume_balance",
+                              "continue_use_on_min_consume_balance_enabled"};
+        auto colon = member.find(':');
+        if (colon == S::npos) return false;
+        for (unsigned i = 0; i < 4; ++i) {
+            if (member.substr(0, colon) != S("\"") + keys[i] + "\"") continue;
+            if (member.size() >= 112 || (seen & (1u << i))) return false;
+            if (seen) selected += ',';
+            selected += member;
+            seen |= 1u << i;
+        }
+        member.clear();
+        return true;
+    }
+    bool json_byte(char c) {
+        if (!quoted && (c == ' ' || c == '\n' || c == '\r' || c == '\t')) return true;
+        if (closed || !c) return false;
+        if (!depth) {
+            if (c != '{') return false;
+            depth = 1;
+            return true;
+        }
+        if (quoted) {
+            if (escape) escape = false;
+            else if (c == '\\') escape = true;
+            else if (c == '"') quoted = false;
+        } else if (depth == 1 && (c == ',' || c == '}')) {
+            if (!take_member()) return false;
+            if (c == '}') { closed = true; selected += '}'; }
+            return true;
+        } else if (c == '"') quoted = true;
+        else if (c == '{' || c == '[') ++depth;
+        else if (c == '}' || c == ']') {
+            if (depth <= 1) return false;
+            --depth;
+        }
+        if (member.size() < 112) member += c;
+        return true;
+    }
+    bool feed(S& envelope, const char* bytes, int n) {
+        received += n;
+        if (received > 98304) return false;
+        static constexpr char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        for (int i = 0; i < n; ++i) {
+            char c = bytes[i];
+            if (!in_data) {
+                if (envelope.size() >= 2048) return false;
+                envelope += c;
+                if (!complete && c == '"' && envelope.size() >= 8) {
+                    auto end = envelope.find_last_not_of(" \t\r\n", envelope.size()-2);
+                    if (end != S::npos && end && envelope[end] == ':') {
+                        end = envelope.find_last_not_of(" \t\r\n", end-1);
+                        if (end != S::npos && end >= 5 && envelope.compare(end-5,6,"\"data\"")==0)
+                            in_data = true;
+                    }
+                }
+            } else if (c == '"') {
+                envelope += c;
+                in_data = false;
+                complete = true;
+            } else if (c == '=') padding = true;
+            else {
+                if (!c || padding) return false;
+                const char* pos = strchr(alphabet, c == '-' ? '+' : c == '_' ? '/' : c);
+                if (!pos) return false;
+                acc = (acc << 6) | unsigned(pos - alphabet);
+                bits += 6;
+                if (bits >= 8) {
+                    bits -= 8;
+                    if (!json_byte(char(acc >> bits))) return false;
+                }
+            }
+        }
+        return true;
+    }
+    bool valid() const { return complete && closed && seen == 15 && bits < 6; }
+};
+
 struct Reply {
     S body;
     bool overflow = false;
+    std::unique_ptr<ConfigStream> config;
 };
 esp_err_t receive(esp_http_client_event_t* e) {
     if (e->event_id != HTTP_EVENT_ON_DATA || !e->data || e->data_len <= 0) return ESP_OK;
     auto& r = *static_cast<Reply*>(e->user_data);
+    if (r.config) {
+        if (!r.overflow && r.config->feed(r.body, static_cast<const char*>(e->data), e->data_len)) return ESP_OK;
+        r.overflow = true;
+        return ESP_FAIL;
+    }
     if (r.overflow || r.body.size() + e->data_len > 16384) {
         r.overflow = true;
         return ESP_FAIL;
@@ -168,6 +263,8 @@ struct Client {
         url.pop_back();
         response.body.clear();
         response.overflow = false;
+        const bool settings = strcmp(path, "app_setting/get_config") == 0;
+        response.config.reset(settings ? new ConfigStream() : nullptr);
         int remain = int((deadline - esp_timer_get_time()) / 1000);
         if (remain < 1000) return empty;
         if (!http) {
@@ -183,17 +280,33 @@ struct Client {
             esp_http_client_set_header(http, "Content-Type", "application/json");
         } else if (esp_http_client_set_url(http, url.c_str()) != ESP_OK) return empty;
         esp_http_client_set_timeout_ms(http, std::min(5000, remain));
-        if (esp_http_client_perform(http) != ESP_OK || response.overflow ||
-            esp_http_client_get_status_code(http) != 200) return empty;
+        auto rc = esp_http_client_perform(http);
+        if (rc != ESP_OK || response.overflow || esp_http_client_get_status_code(http) != 200) {
+            if (settings) error = "学校洗浴配置读取失败，未创建订单。";
+            return empty;
+        }
         Json envelope(cJSON_Parse(response.body.c_str()), cJSON_Delete);
         S().swap(response.body);
         if (!cJSON_IsTrue(get(envelope.get(), "result"))) {
             auto msg = value(envelope.get(), "err_msg");
             if (msg.empty()) msg = value(envelope.get(), "msg");
             if (allow_absent && msg == "error_record_not_exist") return Json(cJSON_CreateNull(), cJSON_Delete);
-            if (msg == "login_timeout") error = "住理生活登录已过期，请重新写入账号。";
+            if (msg == "login_timeout" || value(envelope.get(), "msg") == "login_timeout")
+                error = "住理生活登录已过期，请用电脑更新洗浴账号。";
             return empty;
         }
+        if (settings) {
+            auto stream = std::move(response.config);
+            if (!stream->valid()) {
+                error = "学校洗浴配置不完整，未创建订单。";
+                return empty;
+            }
+            return Json(cJSON_Parse(stream->selected.c_str()), cJSON_Delete);
+        }
+        // These calls only acknowledge a request. The data field may be absent.
+        if (strcmp(path, "device/collect_gprs_device_status") == 0 ||
+            strcmp(path, "consume/remote_end_order") == 0)
+            return Json(cJSON_CreateTrue(), cJSON_Delete);
         Json data(cJSON_DetachItemFromObjectCaseSensitive(envelope.get(), "data"), cJSON_Delete);
         if (cJSON_IsString(data.get())) {
             if (!decode(data->valuestring)) return empty;
