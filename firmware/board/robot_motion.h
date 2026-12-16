@@ -5,8 +5,8 @@
 
 namespace cardboard {
 enum class Mode { Rest, Ready, Listen, Speak, Other };
-enum class Gesture { None, Nod, Shake, Left, Right, Center, Wink };
-enum class Mood { Normal, Happy, Sad, Angry, Wow, Sleep, Love, Wink };
+enum class Gesture { None, Nod, Shake, Left, Right, Center, Wink, Pet };
+enum class Mood { Normal, Happy, Sad, Angry, Wow, Sleep, Love, Wink, Star, Pet, Search, Listen, Think, Speak, Auto };
 
 // Called every 40 ms. Angles are in tenths of a degree relative to neutral.
 struct Motion {
@@ -15,6 +15,23 @@ struct Motion {
     int target = 0, frame = 0, age = 0, gesture_tick = 0;
     Gesture gesture = Gesture::None;
     Mode previous = Mode::Other;
+    Mood chosen = Mood::Auto;
+    int hold = 0;
+    void show(Mood requested) {
+        if (requested != Mood::Auto) {
+            chosen = requested;
+            hold = requested == Mood::Normal ? 0 : 150;
+        } else if (hold) --hold;
+    }
+    Mood expression(Mood feeling, bool thinking) const {
+        if (gesture == Gesture::Pet && gesture_tick <= 30) return Mood::Pet;
+        if (gesture == Gesture::Wink) return Mood::Wink;
+        if (hold) return chosen;
+        if (previous == Mode::Ready || (previous == Mode::Listen && thinking)) return Mood::Think;
+        if (previous == Mode::Listen) return Mood::Listen;
+        if (previous == Mode::Rest && !stable && last_side && lost > 4) return Mood::Search;
+        return feeling;
+    }
 
     static int follow(int current, int desired, int step) {
         int delta = desired - current;
@@ -46,6 +63,7 @@ struct Motion {
                 case Gesture::Left: x = -190; break;
                 case Gesture::Right: x = 190; break;
                 case Gesture::Wink: y = -40; break;
+                case Gesture::Pet: y = (t < 8 || (t >= 15 && t < 23)) ? -40 : 0; break;
                 default: break;
             }
             if (t >= 43) { gesture = Gesture::None; target = 0; }

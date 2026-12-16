@@ -87,12 +87,24 @@ private:
             }
         });
         touch_button_.OnPressDown([this]() {
-            head_.command = cardboard::Gesture::Wink;
+            head_.command = cardboard::Gesture::Pet;
             Application::GetInstance().ToggleChatState();
         });
     }
 
     void RegisterGestures() {
+        McpServer::GetInstance().AddTool("self.robot.expression",
+            "切换屏幕表情约六秒。face 可选 happy 开心、star 星星眼、love 爱心、wink 单眨、sad 伤心、angry 生气、wow 惊讶、sleep 困困、pet 摸头、search 寻找、listen 聆听、think 思考、speak 说话、normal 恢复自动。",
+            PropertyList({Property("face", kPropertyTypeString)}),
+            [this](const PropertyList& args) -> ReturnValue {
+                using cardboard::Mood;
+                auto name = args["face"].value<std::string>();
+                Mood face = cardboard::emotion(name.c_str());
+                if (face == Mood::Normal && name != "normal" && name != "neutral")
+                    return std::string("没有这个表情。");
+                head_.face = face;
+                return std::string("已安排切换表情。");
+            });
         McpServer::GetInstance().AddTool("self.robot.gesture",
             "让机器人做一次动作。action 可选 nod 点头、shake 摇头、left 向左看、right 向右看、center 回正、wink 眨眼。",
             PropertyList({Property("action", kPropertyTypeString)}),

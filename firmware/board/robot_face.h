@@ -14,6 +14,16 @@ namespace cardboard {
 inline Mood emotion(const char* word) {
     if (!word) return Mood::Normal;
     auto is = [word](const char* s) { return strcmp(word, s) == 0; };
+    if (is("star") || is("excited")) return Mood::Star;
+    if (is("pet")) return Mood::Pet;
+    if (is("search")) return Mood::Search;
+    if (is("listen")) return Mood::Listen;
+    if (is("think") || is("thinking")) return Mood::Think;
+    if (is("speak")) return Mood::Speak;
+    if (is("love")) return Mood::Love;
+    if (is("wow")) return Mood::Wow;
+    if (is("sleep")) return Mood::Sleep;
+    if (is("wink")) return Mood::Wink;
     if (is("happy") || is("laughing") || is("funny") || is("confident")) return Mood::Happy;
     if (is("sad") || is("crying") || is("embarrassed") || is("confused")) return Mood::Sad;
     if (is("angry") || is("annoyed")) return Mood::Angry;
@@ -61,6 +71,7 @@ public:
     Motion motion;
     std::atomic<bool> paused{false}, reverse{false};
     std::atomic<Gesture> command{Gesture::None};
+    std::atomic<Mood> face{Mood::Auto};
     void init() {
         using namespace campus_board;
         Settings prefs("head");
@@ -88,6 +99,7 @@ public:
             if (!gpio_get_level(gpio_num_t(kRightInfrared))) sensors |= 2;
         }
         motion.tick(mode, sensors, command.exchange(Gesture::None));
+        motion.show(face.exchange(Mood::Auto));
         if (!initialized_ || mode == Mode::Other || paused.load()) {
             release();
             previous_pan_ = previous_tilt_ = 10000;
@@ -120,6 +132,7 @@ class FaceDisplay : public OledDisplay {
     lv_obj_t* face_ = nullptr;
     lv_timer_t* clock_ = nullptr;
     std::atomic<bool> text_{false};
+    std::atomic<bool> thinking_{false};
     std::atomic<Mood> mood_{Mood::Normal};
     bool small_ = false;
     void refresh() {
@@ -140,17 +153,18 @@ class FaceDisplay : public OledDisplay {
     void draw(lv_layer_t* layer) {
         const auto& m = head_.motion;
         const auto mode = m.previous;
-        Mood mood = mood_.load();
-        if (m.gesture == Gesture::Wink) mood = Mood::Wink;
+        Mood mood = m.expression(mood_.load(), thinking_.load());
         int t = m.frame;
         int cycle = t % 119;
         bool blink = cycle < 3 || (t % 353 < 3);
         int look = m.gaze;
+        if (mood == Mood::Search) look = ((t/9)%2 ? 8 : -8);
         if (mode == Mode::Rest && !m.stable && !look) {
             int phase = t % 280;
             look = phase >= 100 && phase < 126 ? 5 : phase >= 200 && phase < 218 ? -5 : 0;
         }
         int rise = (m.tilt / 25) + (mode == Mode::Rest && t % 85 < 36 ? 1 : 0);
+        if (mood == Mood::Pet) rise = -std::min(t % 12, 12 - t % 12)/2;
         auto box = [&](int x, int y, int w, int h, int radius, bool ink = true) {
             if (small_) {
                 x = x / 4; w = std::max(1,w/4);
@@ -164,46 +178,75 @@ class FaceDisplay : public OledDisplay {
             lv_area_t a{x, y+16, x+w-1, y+h+15};
             lv_draw_rect(layer, &d, &a);
         };
+        // Rounded bean eyes, arch smiles and three slanted cheek marks.
+        bool pet = mood == Mood::Pet;
+        bool searching = mood == Mood::Search;
+        bool thinking = mood == Mood::Think;
+        bool talking = mood == Mood::Speak || (mode == Mode::Speak && !pet && !thinking && !searching);
         for (int side : {-1,1}) {
-            int x = 64 + side * 27 + look;
-            int y = 18 + rise;
-            if (blink || mood == Mood::Sleep || (mood == Mood::Wink && side > 0)) {
-                box(x-10,y,21,4,2);
-            } else if (mood == Mood::Happy || mood == Mood::Sad) {
-                int dir = mood == Mood::Happy ? 1 : -1;
-                box(x-6,y-3*dir,12,5,2);
-                for (int sign : {-1,1}) box(x+sign*8-3,y,6,7,3);
-                if (dir < 0) box(x+4,y+9,4,6,2);
+            int x = 64 + side * 24 + look;
+            int y = 17 + rise;
+            if (mood == Mood::Sleep || (mood == Mood::Wink && side > 0)) {
+                box(x-8,y,16,3,1);
+            } else if (pet || mood == Mood::Happy || mood == Mood::Sad || blink) {
+                int dir = mood == Mood::Sad ? -1 : 1;
+                box(x-4,y-4*dir,8,3,1);
+                for (int sign : {-1,1}) {
+                    box(x+sign*5-2,y-2*dir,4,3,1);
+                    box(x+sign*8-2,y,4,4,1);
+                }
+                if (dir < 0) box(x+4,y+7,4,6,2);
             } else if (mood == Mood::Love) {
                 box(x-11,y-8,11,12,5); box(x,y-8,11,12,5);
                 box(x-8,y,16,7,3); box(x-4,y+5,8,5,3);
+            } else if (mood == Mood::Star) {
+                int r = (t/6)%2 ? 10 : 8;
+                box(x-r,y-2,2*r,4,2); box(x-2,y-r,4,2*r,2);
+                box(x-5,y-5,10,10,4);
             } else {
-                int h = mood == Mood::Wow ? 26 : mode == Mode::Listen ? 24 : 20;
-                box(x-8,y-h/2,16,h,7);
-                box(x-4,y-h/2+4,5,5,2,false);
+                int h = mood == Mood::Wow ? 24 : 20;
+                box(x-7,y-h/2,14,h,4);
                 if (mood == Mood::Angry) {
-                    box(x-10,y-12,20,6,0,false);
-                    box(x-10,y-11,20,3,1); box(x-side*6-4,y-9,8,4,1);
+                    box(x-8,y-11,16,6,0,false);
+                    box(x+side*4-5,y-10,10,3,1); box(x-side*4-5,y-7,10,3,1);
                 }
             }
-            if (!small_ && (mood == Mood::Love || mood == Mood::Happy || mood == Mood::Wink)) {
-                box(x-5,y+11,3,5,1); box(x+1,y+11,3,5,1);
+            if (!small_ && !searching && mood != Mood::Sad && mood != Mood::Angry) {
+                for (int i : {-5,0,5}) {
+                    int cheek = x + side*14 + i;
+                    box(cheek,30+rise,2,3,0); box(cheek-1,33+rise,2,3,0);
+                }
             }
         }
-        int x = 64 + look/2, y = 34 + rise;
-        if (mode == Mode::Speak || mood == Mood::Wow) {
-            constexpr int lip[] = {3,7,10,6,4,8,5,3};
-            int h = mode == Mode::Speak ? lip[(t/2)%8] : 10;
-            box(x-7,y-h/2,14,h,5);
-            if (h >= 8) box(x-3,y+1,6,2,1,false);
-        } else if (mode == Mode::Listen) {
+        if (searching) {
+            int dy = 9 + (t/5)%3;
+            box(111,dy-3,3,5,1); box(108,dy,9,8,4); box(111,dy+2,3,4,1,false);
+        }
+        int x = 64 + look/2, y = 35 + rise;
+        if (thinking) {
             for (int i=-2;i<=2;++i) {
-                int h = 3 + (t/2 + (i+2)*3)%8;
-                box(x+i*5-1,y-h/2,3,h,1);
+                box(x+i*5-2,y+(i%2 ? -2 : 1),5,3,1);
+                if(i<2) box(x+i*5+1,y,4,3,1);
             }
+        } else if (talking || mood == Mood::Wow || searching || mood == Mood::Listen) {
+            constexpr int lip[] = {4,8,12,7,4,10,6,4};
+            int h = talking ? lip[(t/3)%8] : 12;
+            int w = talking ? 18 : 10;
+            box(x-w/2,y-h/2,w,h,5);
+            if (h >= 6) box(x-w/2+2,y-h/2+2,w-4,h-4,4,false);
+        } else if (pet) {
+            for (int i : {-1,1}) {
+                box(x+i*5-3,y+1,6,3,1);
+                box(x+i*9-2,y-2,4,4,1);
+            }
+            box(x-3,y-2,6,4,2);
         } else {
-            box(x-7,y,14,4,2);
-            for (int side : {-1,1}) box(x+side*8-2,y+(mood == Mood::Sad ? 2 : -3),5,5,2);
+            int dir = (mood == Mood::Sad || mood == Mood::Angry) ? -1 : 1;
+            box(x-5,y+2*dir,10,3,1);
+            for (int side : {-1,1}) {
+                box(x+side*6-2,y,4,3,1);
+                box(x+side*9-2,y-3*dir,4,4,1);
+            }
         }
     }
 public:
@@ -238,6 +281,7 @@ public:
         return true;
     }
     void SetChatMessage(const char* role, const char* content) override {
+        thinking_ = role && !strcmp(role,"user") && content && *content;
         text_ = content && *content;
         OledDisplay::SetChatMessage(role, content ? content : "");
     }
