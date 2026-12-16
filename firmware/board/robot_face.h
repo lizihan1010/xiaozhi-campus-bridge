@@ -125,28 +125,27 @@ public:
     }
 };
 
-// Draw directly on the existing monochrome LVGL layer. Keep the status bar and
-// shrink the face into the original icon slot whenever subtitles are present.
+// Use all 128x64 pixels during interaction. System prompts temporarily reveal
+// the underlying XiaoZhi UI without resizing or moving the face.
 class FaceDisplay : public OledDisplay {
     Head& head_;
     lv_obj_t* face_ = nullptr;
     lv_timer_t* clock_ = nullptr;
-    std::atomic<bool> text_{false};
+    std::atomic<bool> system_prompt_{false};
     std::atomic<bool> thinking_{false};
     std::atomic<Mood> mood_{Mood::Normal};
-    bool small_ = false;
     void refresh() {
         Mode mode = mode_now();
         head_.tick(mode);
-        if (mode == Mode::Other) {
+        auto visible = [](lv_obj_t* obj) {
+            return obj && !lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN);
+        };
+        if (mode == Mode::Other || system_prompt_.load() ||
+            visible(notification_label_) || visible(low_battery_popup_)) {
             lv_obj_add_flag(face_, LV_OBJ_FLAG_HIDDEN);
             return;
         }
         lv_obj_remove_flag(face_, LV_OBJ_FLAG_HIDDEN);
-        if (small_ != text_.load()) {
-            small_ = !small_;
-            lv_obj_set_width(face_, small_ ? 32 : 128);
-        }
         auto& m = head_.motion;
         if (m.frame % 2 == 0 || m.age < 2) lv_obj_invalidate(face_);
     }
@@ -166,16 +165,12 @@ class FaceDisplay : public OledDisplay {
         int rise = (m.tilt / 25) + (mode == Mode::Rest && t % 85 < 36 ? 1 : 0);
         if (mood == Mood::Pet) rise = -std::min(t % 12, 12 - t % 12)/2;
         auto box = [&](int x, int y, int w, int h, int radius, bool ink = true) {
-            if (small_) {
-                x = x / 4; w = std::max(1,w/4);
-                y = (y + 24) / 2; h = std::max(1,h/2); radius /= 2;
-            }
             lv_draw_rect_dsc_t d;
             lv_draw_rect_dsc_init(&d);
             d.bg_color = ink ? lv_color_black() : lv_color_white();
             d.bg_opa = LV_OPA_COVER;
             d.radius = radius;
-            lv_area_t a{x, y+16, x+w-1, y+h+15};
+            lv_area_t a{x, y, x+w-1, y+h-1};
             lv_draw_rect(layer, &d, &a);
         };
         // Rounded bean eyes, arch smiles and three slanted cheek marks.
@@ -185,7 +180,7 @@ class FaceDisplay : public OledDisplay {
         bool talking = mood == Mood::Speak || (mode == Mode::Speak && !pet && !thinking && !searching);
         for (int side : {-1,1}) {
             int x = 64 + side * 24 + look;
-            int y = 17 + rise;
+            int y = 24 + rise;
             if (mood == Mood::Sleep || (mood == Mood::Wink && side > 0)) {
                 box(x-8,y,16,3,1);
             } else if (pet || mood == Mood::Happy || mood == Mood::Sad || blink) {
@@ -204,33 +199,33 @@ class FaceDisplay : public OledDisplay {
                 box(x-r,y-2,2*r,4,2); box(x-2,y-r,4,2*r,2);
                 box(x-5,y-5,10,10,4);
             } else {
-                int h = mood == Mood::Wow ? 24 : 20;
-                box(x-7,y-h/2,14,h,4);
+                int h = mood == Mood::Wow ? 30 : 24;
+                box(x-7,y-h/2,14,h,5);
                 if (mood == Mood::Angry) {
-                    box(x-8,y-11,16,6,0,false);
+                    box(x-8,y-13,16,8,0,false);
                     box(x+side*4-5,y-10,10,3,1); box(x-side*4-5,y-7,10,3,1);
                 }
             }
-            if (!small_ && !searching && mood != Mood::Sad && mood != Mood::Angry) {
+            if (!searching && mood != Mood::Sad && mood != Mood::Angry) {
                 for (int i : {-5,0,5}) {
                     int cheek = x + side*14 + i;
-                    box(cheek,30+rise,2,3,0); box(cheek-1,33+rise,2,3,0);
+                    box(cheek,41+rise,2,3,0); box(cheek-1,44+rise,2,3,0);
                 }
             }
         }
         if (searching) {
-            int dy = 9 + (t/5)%3;
+            int dy = 12 + (t/5)%3;
             box(111,dy-3,3,5,1); box(108,dy,9,8,4); box(111,dy+2,3,4,1,false);
         }
-        int x = 64 + look/2, y = 35 + rise;
+        int x = 64 + look/2, y = 48 + rise;
         if (thinking) {
             for (int i=-2;i<=2;++i) {
                 box(x+i*5-2,y+(i%2 ? -2 : 1),5,3,1);
                 if(i<2) box(x+i*5+1,y,4,3,1);
             }
         } else if (talking || mood == Mood::Wow || searching || mood == Mood::Listen) {
-            constexpr int lip[] = {4,8,12,7,4,10,6,4};
-            int h = talking ? lip[(t/3)%8] : 12;
+            constexpr int lip[] = {4,9,14,8,4,12,7,4};
+            int h = talking ? lip[(t/3)%8] : 14;
             int w = talking ? 18 : 10;
             box(x-w/2,y-h/2,w,h,5);
             if (h >= 6) box(x-w/2+2,y-h/2+2,w-4,h-4,4,false);
@@ -259,8 +254,8 @@ public:
         if (!guard) return;
         face_ = lv_obj_create(lv_screen_active());
         lv_obj_remove_style_all(face_);
-        lv_obj_set_pos(face_, 0, 16);
-        lv_obj_set_size(face_, 128, 48);
+        lv_obj_set_pos(face_, 0, 0);
+        lv_obj_set_size(face_, 128, 64);
         lv_obj_set_style_bg_color(face_, lv_color_white(), 0);
         lv_obj_set_style_bg_opa(face_, LV_OPA_COVER, 0);
         lv_obj_add_flag(face_, LV_OBJ_FLAG_HIDDEN);
@@ -282,8 +277,9 @@ public:
     }
     void SetChatMessage(const char* role, const char* content) override {
         thinking_ = role && !strcmp(role,"user") && content && *content;
-        text_ = content && *content;
-        OledDisplay::SetChatMessage(role, content ? content : "");
+        bool system = role && !strcmp(role,"system") && content && *content;
+        OledDisplay::SetChatMessage(role, system ? content : "");
+        system_prompt_ = system;
     }
     void ClearChatMessages() override { SetChatMessage("system",""); }
 };
