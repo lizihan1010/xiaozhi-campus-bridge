@@ -8,6 +8,7 @@
 #include <driver/gpio.h>
 #include <atomic>
 #include <cstring>
+#include <string>
 #include <esp_log.h>
 
 namespace cardboard {
@@ -125,11 +126,12 @@ public:
     }
 };
 
-// Use all 128x64 pixels during interaction. System prompts temporarily reveal
-// the underlying XiaoZhi UI without resizing or moving the face.
+// Full-screen face with one temporary subtitle row during spoken replies.
 class FaceDisplay : public OledDisplay {
     Head& head_;
     lv_obj_t* face_ = nullptr;
+    lv_obj_t* subtitle_ = nullptr;
+    int caption_height_ = 0;
     lv_timer_t* clock_ = nullptr;
     std::atomic<bool> system_prompt_{false};
     std::atomic<bool> thinking_{false};
@@ -137,6 +139,7 @@ class FaceDisplay : public OledDisplay {
     void refresh() {
         Mode mode = mode_now();
         head_.tick(mode);
+        if (mode != Mode::Speak && caption_height_) set_caption(nullptr);
         auto visible = [](lv_obj_t* obj) {
             return obj && !lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN);
         };
@@ -165,6 +168,14 @@ class FaceDisplay : public OledDisplay {
         int rise = (m.tilt / 25) + (mode == Mode::Rest && t % 85 < 36 ? 1 : 0);
         if (mood == Mood::Pet) rise = -std::min(t % 12, 12 - t % 12)/2;
         auto box = [&](int x, int y, int w, int h, int radius, bool ink = true) {
+            if (caption_height_) {
+                int available = 64 - caption_height_;
+                int bottom = (y+h)*available/64;
+                int top = y*available/64;
+                y = caption_height_ + top;
+                h = std::max(1, bottom-top);
+                radius = std::min(radius, h/2);
+            }
             lv_draw_rect_dsc_t d;
             lv_draw_rect_dsc_init(&d);
             d.bg_color = ink ? lv_color_black() : lv_color_white();
@@ -244,6 +255,25 @@ class FaceDisplay : public OledDisplay {
             }
         }
     }
+    // Runs on the LVGL timer or with the display lock held.
+    void set_caption(const char* text) {
+        if (!subtitle_) return;
+        if (!text || !*text) {
+            if (!caption_height_) return;
+            caption_height_ = 0;
+            lv_obj_add_flag(subtitle_, LV_OBJ_FLAG_HIDDEN);
+            lv_label_set_text(subtitle_, "");
+        } else {
+            std::string line(text);
+            for (auto& c : line) if (c == '\n' || c == '\r') c = ' ';
+            const auto* font = lv_obj_get_style_text_font(subtitle_, LV_PART_MAIN);
+            caption_height_ = std::clamp(int(font->line_height), 16, 20);
+            lv_obj_set_height(subtitle_, caption_height_);
+            lv_label_set_text(subtitle_, line.c_str());
+            lv_obj_remove_flag(subtitle_, LV_OBJ_FLAG_HIDDEN);
+        }
+        lv_obj_invalidate(face_);
+    }
 public:
     FaceDisplay(Head& head, esp_lcd_panel_io_handle_t io, esp_lcd_panel_handle_t panel,
                 int w, int h, bool mx, bool my) : OledDisplay(io,panel,w,h,mx,my), head_(head) {}
@@ -259,6 +289,16 @@ public:
         lv_obj_set_style_bg_color(face_, lv_color_white(), 0);
         lv_obj_set_style_bg_opa(face_, LV_OPA_COVER, 0);
         lv_obj_add_flag(face_, LV_OBJ_FLAG_HIDDEN);
+        subtitle_ = lv_label_create(face_);
+        lv_obj_set_pos(subtitle_, 0, 0);
+        lv_obj_set_width(subtitle_, 128);
+        lv_obj_set_style_text_color(subtitle_, lv_color_black(), 0);
+        lv_obj_set_style_text_align(subtitle_, LV_TEXT_ALIGN_CENTER, 0);
+        lv_label_set_long_mode(subtitle_, LV_LABEL_LONG_SCROLL_CIRCULAR);
+        lv_obj_set_style_anim_duration(subtitle_, lv_anim_speed_clamped(70, 300, 60000),
+                                       LV_PART_MAIN);
+        lv_label_set_text(subtitle_, "");
+        lv_obj_add_flag(subtitle_, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_event_cb(face_, [](lv_event_t* e) {
             static_cast<FaceDisplay*>(lv_event_get_user_data(e))->draw(lv_event_get_layer(e));
         }, LV_EVENT_DRAW_MAIN, this);
@@ -278,8 +318,14 @@ public:
     void SetChatMessage(const char* role, const char* content) override {
         thinking_ = role && !strcmp(role,"user") && content && *content;
         bool system = role && !strcmp(role,"system") && content && *content;
-        OledDisplay::SetChatMessage(role, system ? content : "");
+        bool assistant = role && !strcmp(role,"assistant");
+        Mode mode = mode_now();
+        bool speaking = assistant && mode == Mode::Speak;
+        bool prompt = system || (assistant && mode == Mode::Other && content);
+        OledDisplay::SetChatMessage(role, prompt ? content : "");
         system_prompt_ = system;
+        DisplayLockGuard guard(this);
+        if (guard) set_caption(speaking ? content : nullptr);
     }
     void ClearChatMessages() override { SetChatMessage("system",""); }
 };
