@@ -4,7 +4,7 @@
 namespace campus_board {
 constexpr int kOledSda = 0;
 constexpr int kOledScl = 1;
-constexpr int kTouch = 2;
+constexpr int kLampTx = 2;
 constexpr int kRightInfrared = 3;
 constexpr int kLeftInfrared = 4;
 constexpr int kPanServo = 5;

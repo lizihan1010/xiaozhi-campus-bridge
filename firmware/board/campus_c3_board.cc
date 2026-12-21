@@ -7,6 +7,8 @@
 #include "config.h"
 #include "water798_mcp.h"
 #include "robot_face.h"
+#include "lamp.h"
+#include "desk_usb.h"
 
 #include <driver/i2c_master.h>
 #include <esp_lcd_panel_ops.h>
@@ -22,7 +24,6 @@ private:
     Display* display_ = nullptr;
     cardboard::Head head_;
     Button boot_button_;
-    Button touch_button_;
 
     void InitializeDisplay() {
         i2c_master_bus_config_t bus = {};
@@ -86,10 +87,6 @@ private:
                 app.ToggleChatState();
             }
         });
-        touch_button_.OnPressDown([this]() {
-            head_.command = cardboard::Gesture::Pet;
-            Application::GetInstance().ToggleChatState();
-        });
     }
 
     void RegisterGestures() {
@@ -124,13 +121,22 @@ private:
     }
 
 public:
-    CampusC3Board() : boot_button_(BOOT_BUTTON_GPIO, false, 2000),
-                      touch_button_(TOUCH_BUTTON_GPIO, true) {
+    CampusC3Board() : boot_button_(BOOT_BUTTON_GPIO, false, 2000) {
+        lamp::begin();
         head_.init();
         InitializeDisplay();
         InitializeButtons();
         water798::RegisterWaterTools();
         RegisterGestures();
+        McpServer::GetInstance().AddTool("self.lamp.toggle",
+            "用户明确要求开灯、关灯或切换房间灯时，模拟按一次原装遥控器。灯无状态反馈，不能保证开或关。每次请求最多调用一次，不重试，查询状态不调用。",
+            PropertyList(), [](const PropertyList&) -> ReturnValue {
+                std::string r = lamp::toggle();
+                if (r == "queued") return std::string("已请求切换一次，请看灯光确认。");
+                if (r == "busy") return std::string("操作过快，未再次发送，请观察灯光。");
+                return std::string("灯控未就绪或发送失败，请检查固件，不要自动重试。");
+            });
+        desk::begin(&head_);
     }
 
     void SetNetworkEventCallback(NetworkEventCallback cb) override {
