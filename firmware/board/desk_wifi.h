@@ -126,8 +126,14 @@ inline void serve(cardboard::Head& head, psa_key_id_t key) {
             ((from.sin_addr.s_addr^info.ip.addr)&info.netmask.addr)) continue;
         Frame f;
         std::memcpy(&f,data,sizeof(f));
-        if (session.handle(f,from,head,key))
+        if (session.handle(f,from,head,key)) {
             sendto(fd,&f,sizeof(f),0,reinterpret_cast<sockaddr*>(&from),n);
+            // Duplicate only the signed receipt, never the physical action.
+            if (f.type=='A') {
+                vTaskDelay(pdMS_TO_TICKS(80));
+                sendto(fd,&f,sizeof(f),0,reinterpret_cast<sockaddr*>(&from),n);
+            }
+        }
         vTaskDelay(1);
     }
     close(fd);

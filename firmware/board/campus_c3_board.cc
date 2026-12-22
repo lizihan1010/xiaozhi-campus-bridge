@@ -140,6 +140,17 @@ public:
         desk::begin(&head_);
     }
 
+    // A desk controller must stay reachable between voice sessions.
+    void SetPowerSaveLevel(PowerSaveLevel) override {
+        WifiBoard::SetPowerSaveLevel(PowerSaveLevel::PERFORMANCE);
+        KeepWifiAwake();
+    }
+
+    static void KeepWifiAwake() {
+        auto err = esp_wifi_set_ps(WIFI_PS_NONE);
+        ESP_LOGI("CampusC3", "Desk Wi-Fi low latency v2: %s", esp_err_to_name(err));
+    }
+
     void SetNetworkEventCallback(NetworkEventCallback cb) override {
         WifiBoard::SetNetworkEventCallback([this, cb](NetworkEvent event, const std::string& data) {
             if (event == NetworkEvent::Scanning || event == NetworkEvent::Connecting ||
@@ -147,7 +158,10 @@ public:
                 auto err = esp_wifi_set_max_tx_power(34);
                 ESP_LOGI("CampusC3", "WiFi TX limit requested 8.5 dBm: %s", esp_err_to_name(err));
             }
-            if (event == NetworkEvent::Connected) desk_wifi::begin(&head_);
+            if (event == NetworkEvent::Connected) {
+                KeepWifiAwake();
+                desk_wifi::begin(&head_);
+            }
             if (cb) cb(event, data);
         });
     }
