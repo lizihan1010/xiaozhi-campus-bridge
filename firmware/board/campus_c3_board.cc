@@ -8,6 +8,7 @@
 #include "water798_mcp.h"
 #include "robot_face.h"
 #include "lamp.h"
+#include "desk_wifi.h"
 #include "desk_usb.h"
 
 #include <driver/i2c_master.h>
@@ -146,6 +147,7 @@ public:
                 auto err = esp_wifi_set_max_tx_power(34);
                 ESP_LOGI("CampusC3", "WiFi TX limit requested 8.5 dBm: %s", esp_err_to_name(err));
             }
+            if (event == NetworkEvent::Connected) desk_wifi::begin(&head_);
             if (cb) cb(event, data);
         });
     }

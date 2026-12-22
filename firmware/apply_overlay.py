@@ -43,7 +43,7 @@ def apply(source: Path) -> None:
     replace_once(cmake,
         'set(MAIN_PRIV_REQUIRES_EXTRA "")\n',
         'set(MAIN_PRIV_REQUIRES_EXTRA "")\n'
-        'list(APPEND MAIN_PRIV_REQUIRES_EXTRA water798 esp_driver_rmt)\n')
+        'list(APPEND MAIN_PRIV_REQUIRES_EXTRA water798 esp_driver_rmt lwip esp_netif mbedtls esp_hw_support)\n')
 
     # XiaoZhi applies its display timezone to the system clock. API signatures
     # need a UTC timestamp, so keep the offset used by this exact OTA response.
@@ -55,7 +55,7 @@ def apply(source: Path) -> None:
         '            }')
     shutil.copy2(firmware / "campus4m.csv", source / "partitions" / "v2" / "campus4m.csv")
     board_target.mkdir(parents=True)
-    for name in ("campus_c3_board.cc", "config.h", "config.json", "robot_motion.h", "robot_face.h", "lamp.h", "desk_usb.h"):
+    for name in ("campus_c3_board.cc", "config.h", "config.json", "robot_motion.h", "robot_face.h", "lamp.h", "desk_usb.h", "desk_wifi.h"):
         shutil.copy2(firmware / "board" / name, board_target / name)
     shutil.copy2(firmware / "board_pins.h", board_target / "board_pins.h")
     component_target.mkdir(parents=True)

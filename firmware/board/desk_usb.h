@@ -14,6 +14,15 @@ inline const char* execute(const char* line, cardboard::Head& head) {
     if (std::strlen(line) < 16 || std::strncmp(line, "DH1 ", 4) || line[12] != ' ') return nullptr;
     if (std::strspn(line + 4, "0123456789abcdef") != 8) return nullptr;
     const char* cmd = line + 13;
+#ifdef ESP_PLATFORM
+    if (!std::strcmp(cmd, "ip")) {
+        static char ip[20];
+        esp_netif_ip_info_t info{};
+        if (!desk_wifi::station(info)) return "offline";
+        std::snprintf(ip,sizeof(ip),IPSTR,IP2STR(&info.ip));
+        return ip;
+    }
+#endif
     if (!std::strcmp(cmd, "lamp")) return lamp::toggle();
     if (!std::strcmp(cmd, "hello")) return "C3";
     if (!std::strcmp(cmd, "happy")) head.face = Mood::Happy;
