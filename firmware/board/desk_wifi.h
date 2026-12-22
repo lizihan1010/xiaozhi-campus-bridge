@@ -85,8 +85,10 @@ struct Session {
         if (f.type=='Q') {
             f.type='H';
             esp_fill_random(f.challenge,16);
-            last=f; ip=peer.sin_addr.s_addr; src=peer.sin_port;
-            expires=f.op?now+4000000:0;
+            if (f.op) {
+                last=f; ip=peer.sin_addr.s_addr; src=peer.sin_port;
+                expires=now+4000000;
+            }
         } else {
             if (!f.op || now>=expires || ip!=peer.sin_addr.s_addr || src!=peer.sin_port ||
                 f.op!=last.op || std::memcmp(last.nonce,f.nonce,16) ||

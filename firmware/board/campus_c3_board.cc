@@ -141,7 +141,7 @@ public:
     }
 
     void SetNetworkEventCallback(NetworkEventCallback cb) override {
-        WifiBoard::SetNetworkEventCallback([cb](NetworkEvent event, const std::string& data) {
+        WifiBoard::SetNetworkEventCallback([this, cb](NetworkEvent event, const std::string& data) {
             if (event == NetworkEvent::Scanning || event == NetworkEvent::Connecting ||
                 event == NetworkEvent::Connected || event == NetworkEvent::WifiConfigModeEnter) {
                 auto err = esp_wifi_set_max_tx_power(34);
